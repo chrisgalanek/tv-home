@@ -24,7 +24,8 @@ final class WatchHistory {
     private static final String PREFS = "watch_history", KEY = "items";
 
     static final class Item {
-        String pkg, title, subtitle;
+        String pkg, title, subtitle = "";
+        String link = "";        // opens this very episode or movie in its app (WatchNext); "" if unknown
         long time;
         long position, duration; // ms; 0 when the app doesn't say (progress bar on the tile)
         boolean artChecked;      // TMDB has been asked for this episode's or movie's own picture
@@ -34,6 +35,9 @@ final class WatchHistory {
 
         /** An episode whose app doesn't say which show (Peacock): no subtitle, and shorter than a movie. */
         boolean unknownShow() { return subtitle.isEmpty() && duration > 0 && duration < MOVIE_MS; }
+
+        /** Watched to the end, or into the credits. */
+        boolean finished() { return duration > 0 && position >= duration * 0.95; }
 
         /** Probably a movie: no show name, and either feature length or of unknown length. */
         boolean movie() { return subtitle.isEmpty() && !unknownShow(); }
@@ -53,6 +57,7 @@ final class WatchHistory {
                 it.pkg = o.getString("pkg");
                 it.title = o.getString("title");
                 it.subtitle = o.optString("subtitle", "");
+                it.link = o.optString("link", "");
                 it.time = o.optLong("time");
                 it.position = o.optLong("pos");
                 it.duration = o.optLong("dur");
@@ -72,6 +77,7 @@ final class WatchHistory {
             if (items.get(i).key().equals(item.key())) {
                 Item old = items.remove(i);
                 if (item.subtitle.isEmpty()) item.subtitle = old.subtitle;
+                if (item.link.isEmpty()) item.link = old.link;
                 if (item.duration == 0) { item.position = old.position; item.duration = old.duration; }
                 item.artChecked = old.artChecked;
                 item.showChosen = old.showChosen;
@@ -99,6 +105,17 @@ final class WatchHistory {
             if (it.position == position && it.duration == duration) return;
             it.position = position;
             it.duration = duration;
+            save(c, items);
+            return;
+        }
+    }
+
+    static synchronized void setLink(Context c, String key, String link) {
+        List<Item> items = load(c);
+        for (Item it : items) {
+            if (!it.key().equals(key)) continue;
+            if (it.link.equals(link)) return;
+            it.link = link;
             save(c, items);
             return;
         }
@@ -220,7 +237,7 @@ final class WatchHistory {
             for (Item it : items) {
                 a.put(new JSONObject().put("pkg", it.pkg).put("title", it.title)
                         .put("subtitle", it.subtitle).put("time", it.time)
-                        .put("pos", it.position).put("dur", it.duration).put("ac2", it.artChecked).put("cs", it.showChosen));
+                        .put("pos", it.position).put("dur", it.duration).put("ac2", it.artChecked).put("cs", it.showChosen).put("link", it.link));
             }
         } catch (JSONException ignored) { }
         prefs(c).edit().putString(KEY, a.toString()).apply();

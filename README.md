@@ -86,7 +86,11 @@ Undo everything with `tools/restore.sh <the same list>`.
   report what's playing (title, show, artwork) for the remote and Assistant; the launcher's
   notification listener records it, and the install script grants that access over ADB. It only
   covers apps that publish those details, and history starts when the launcher is installed. OK
-  goes back into the show while its app is still running, otherwise opens the app; long-press for
+  opens that episode or movie in its app, or the next episode if you finished it, using the links
+  apps publish to Android TV's Continue Watching list (seen from Hulu, Peacock, Paramount+, Prime
+  Video, discovery+, Hallmark+ and The Roku Channel; needs `READ_TV_LISTINGS`, which the install
+  script grants). Links are saved as you watch, since apps drop them later. Apps without one (Plex)
+  open on the show's page or a search for it where possible, otherwise just open. Long-press for
   Search in the app, Search all apps, or Remove from list. Some apps (Peacock) report only the
   episode title, not the show: long-press **Choose the show**, search for it and pick it, and the
   tile gets the show name and the episode's picture. Later episodes from that app are matched to

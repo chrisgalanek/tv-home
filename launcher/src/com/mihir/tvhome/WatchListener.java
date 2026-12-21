@@ -39,6 +39,10 @@ public class WatchListener extends NotificationListenerService {
 
     @Override
     public void onListenerConnected() {
+        try {
+            getContentResolver().registerContentObserver(WatchNext.URI, true, onWatchNext);
+        } catch (SecurityException ignored) { } // tiles then open the app, not the episode
+        captureLinks();
         msm = getSystemService(MediaSessionManager.class);
         ComponentName me = new ComponentName(this, WatchListener.class);
         try {
@@ -49,8 +53,36 @@ public class WatchListener extends NotificationListenerService {
 
     @Override
     public void onListenerDisconnected() {
+        getContentResolver().unregisterContentObserver(onWatchNext);
+        handler.removeCallbacks(capture);
         if (msm != null) msm.removeOnActiveSessionsChangedListener(onSessions);
         unwatchAll();
+    }
+
+    // Apps update Continue Watching as you watch; keep the links for the Recently watched tiles.
+    private final Runnable capture = () -> new Thread(() -> WatchNext.capture(this)).start();
+    private final android.database.ContentObserver onWatchNext = new android.database.ContentObserver(handler) {
+        @Override public void onChange(boolean self) { captureLinks(); }
+    };
+
+    private void captureLinks() {
+        handler.removeCallbacks(capture);
+        handler.postDelayed(capture, 2000); // apps rewrite several entries at once
+    }
+
+    /** Whether this item is playing right now (its app is in the background). */
+    static boolean isPlaying(android.content.Context c, WatchHistory.Item it) {
+        try {
+            for (MediaController mc : c.getSystemService(MediaSessionManager.class)
+                    .getActiveSessions(new ComponentName(c, WatchListener.class))) {
+                PlaybackState st = mc.getPlaybackState();
+                MediaMetadata md = mc.getMetadata();
+                if (mc.getPackageName().equals(it.pkg) && st != null && md != null
+                        && st.getState() == PlaybackState.STATE_PLAYING
+                        && it.title.equals(first(md, MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE))) return true;
+            }
+        } catch (SecurityException ignored) { } // access not granted
+        return false;
     }
 
     private void watch(List<MediaController> controllers) {
@@ -106,6 +138,7 @@ public class WatchListener extends NotificationListenerService {
         if (mc.getSessionActivity() != null) liveActivities.put(it.key(), mc.getSessionActivity());
 
         boolean isNew = WatchHistory.put(this, it);
+        if (isNew) captureLinks();
         if (isNew || !WatchHistory.hasArt(this, it)) {
             Bitmap art = art(md);
             if (art != null) new Thread(() -> WatchHistory.saveArt(this, it, art)).start();

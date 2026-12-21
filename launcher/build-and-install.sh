@@ -50,6 +50,7 @@ printf '%s\n' \
   "rm -f /data/local/tmp/tvhome.apk" \
   "pm grant com.mihir.tvhome android.permission.ACCESS_FINE_LOCATION" \
   "pm grant com.mihir.tvhome android.permission.DUMP" \
+  "pm grant com.mihir.tvhome android.permission.READ_TV_LISTINGS" \
   "pm grant com.mihir.tvhome android.permission.PACKAGE_USAGE_STATS" \
   "appops set com.mihir.tvhome GET_USAGE_STATS allow" \
   "cmd notification allow_listener com.mihir.tvhome/com.mihir.tvhome.WatchListener" \

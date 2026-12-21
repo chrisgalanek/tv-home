@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.DUMP" />
     <!-- Android also requires usage access to show the alarm list. Granted over ADB with DUMP. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- The TV's Continue Watching list, for the link to the exact episode behind a Recently watched
+         tile (WatchNext). Read only; granted over ADB by build-and-install.sh. -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 11 only reveals the Wi-Fi name to apps holding location; granted over ADB at install. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

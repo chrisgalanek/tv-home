@@ -45,6 +45,12 @@ final class Wikidata {
 
     private Wikidata() { }
 
+    /** Whether this app can have links at all. */
+    static boolean covers(String pkg) {
+        for (Service s : SERVICES) if (s.pkg.equals(pkg)) return true;
+        return false;
+    }
+
     /** Package → direct link for this title, for every service Wikidata has an ID for. */
     static Map<String, String> links(Tmdb.Result r) throws Exception {
         boolean movie = "movie".equals(r.type);

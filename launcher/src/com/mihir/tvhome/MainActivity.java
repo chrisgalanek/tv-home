@@ -910,34 +910,87 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /** Back into the show if its app is still running; otherwise open the app (most resume there). */
+    /**
+     * Opens the episode or movie itself: back to it if it's still playing, else the app's own link to
+     * it (or to the next episode, if it was finished; see WatchNext). Without a link: the show's page
+     * or a search for it in the app where those exist, and otherwise the app.
+     */
     private void openRecent(WatchHistory.Item it) {
-        PendingIntent pi = WatchListener.liveActivities.get(it.key());
-        if (pi != null) {
-            try {
-                if (android.os.Build.VERSION.SDK_INT >= 34) {
-                    android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
-                    o.setPendingIntentBackgroundActivityStartMode(
-                            android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                    pi.send(this, 0, null, null, null, null, o.toBundle());
-                } else {
-                    pi.send();
-                }
-                return;
-            } catch (PendingIntent.CanceledException e) {
-                WatchListener.liveActivities.remove(it.key());
-            }
+        if (WatchListener.isPlaying(this, it)) {
+            if (!openLive(it)) openPackage(it.pkg);
+            return;
         }
-        openPackage(it.pkg);
+        WatchHistory.Item now = it; // as stored now: the link may have been saved since the tile was built
+        for (WatchHistory.Item x : WatchHistory.load(this)) if (x.key().equals(it.key())) now = x;
+        String link = WatchNext.linkFor(now, WatchNext.load(this));
+        Intent i = link == null ? null : WatchNext.intent(this, link, it.pkg);
+        if (i != null && launch(i)) return;
+        if (openLive(it)) return;
+        if (!Wikidata.covers(it.pkg) || !tmdb.hasKey()) { searchOrOpen(it); return; }
+        boolean[] done = {false};
+        Runnable giveUp = () -> { if (!done[0]) { done[0] = true; searchOrOpen(it); } };
+        handler.postDelayed(giveUp, 4000);
+        bg.execute(() -> {
+            Intent page = null;
+            try {
+                String name = it.subtitle.isEmpty() ? it.title : it.subtitle;
+                Tmdb.Result r = exactMatch(tmdb.search(name), name, it.movie() ? "movie" : "tv");
+                String url = r == null ? null : Wikidata.links(r).get(it.pkg);
+                if (url != null) page = WatchNext.intent(this, url, it.pkg);
+            } catch (Exception ignored) { } // offline, or nothing found
+            Intent found = page;
+            runOnUiThread(() -> {
+                handler.removeCallbacks(giveUp);
+                if (done[0] || isDestroyed()) return;
+                done[0] = true;
+                if (found == null || !launch(found)) searchOrOpen(it);
+            });
+        });
+    }
+
+    /** Searches for the title in the app if it takes searches (Hallmark+), else just opens the app. */
+    private void searchOrOpen(WatchHistory.Item it) {
+        Intent s = searchIn(it.pkg, it.subtitle.isEmpty() ? it.title : it.subtitle);
+        if (s == null || !launch(s)) openPackage(it.pkg);
+    }
+
+    /**
+     * A search inside an app, or null if it doesn't take them. Names the app's screen: Android won't
+     * find it otherwise in apps that don't mark it as a default (Hallmark+).
+     */
+    private Intent searchIn(String pkg, String query) {
+        Intent s = new Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(android.app.SearchManager.QUERY, query);
+        List<ResolveInfo> found = getPackageManager().queryIntentActivities(s, 0);
+        if (found.isEmpty()) return null;
+        return s.setClassName(pkg, found.get(0).activityInfo.name);
+    }
+
+    /** Back to the app's player through its media session, while the app is still running. */
+    private boolean openLive(WatchHistory.Item it) {
+        PendingIntent pi = WatchListener.liveActivities.get(it.key());
+        if (pi == null) return false;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+                o.setPendingIntentBackgroundActivityStartMode(
+                        android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                pi.send(this, 0, null, null, null, null, o.toBundle());
+            } else {
+                pi.send();
+            }
+            return true;
+        } catch (PendingIntent.CanceledException e) {
+            WatchListener.liveActivities.remove(it.key());
+            return false;
+        }
     }
 
     private void showRecentMenu(View card, WatchHistory.Item it) {
         String app = appLabel(it.pkg);
         List<TextView> rows = new ArrayList<>();
         rows.add(inputRow("Open " + app, () -> openPackage(it.pkg)));
-        Intent inApp = new Intent(Intent.ACTION_SEARCH).setPackage(it.pkg)
-                .putExtra(android.app.SearchManager.QUERY, it.title);
-        if (!getPackageManager().queryIntentActivities(inApp, 0).isEmpty()) {
+        Intent inApp = searchIn(it.pkg, it.title);
+        if (inApp != null) {
             rows.add(inputRow("Search in " + app, () -> launch(inApp)));
         }
         if (it.unknownShow() || it.showChosen) {

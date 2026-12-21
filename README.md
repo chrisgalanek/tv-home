@@ -94,7 +94,7 @@ Undo everything with `tools/restore.sh <the same list>`.
 - The background crossfades to a new picture after a random 2 to 10 minutes, in shuffled order
   (every picture once before any repeats, shared with the screensaver). Move up to the top bar and
   **‹ previous** and **next ›** picture buttons fade in at the middle of the left and right edges (Left
-  from Search, or Right from Settings); they fade out again when you move down. By default it's 90 pictures of
+  from Search, or Right from Settings); they fade out again when you move down. By default it's 87 pictures of
   historic Christian art: paintings (Fra Angelico, Leonardo, Michelangelo, Caravaggio, Rembrandt),
   sculpture (Michelangelo's Pietà, David and Moses, Bernini, the Veit Stoss altarpiece), stained
   glass, mosaics and icons, and churches inside and out, from St Mary's Basilica in Kraków to St
@@ -105,7 +105,8 @@ Undo everything with `tools/restore.sh <the same list>`.
 - New pictures arrive on their own: once a day the launcher adds up to 6 freely licensed pictures
   of Christian paintings, sculpture, stained glass, mosaics and churches inside and out from
   Wikimedia Commons (photos from its "Quality images"), framed like the built-in set and captioned
-  with title, photographer or artist, and licence. It keeps the newest 150 (on the TV in the app's
+  with title, photographer or artist, and licence. Mosques and other Islamic subjects are left out,
+  going by each picture's title and Commons categories. It keeps the newest 150 (on the TV in the app's
   files, with credits.tsv listing each source).
 - The screensaver shows the same pictures full screen and at full brightness: it starts on the one
   the home screen is showing, then crossfades to another every 40 seconds, each shown whole, with

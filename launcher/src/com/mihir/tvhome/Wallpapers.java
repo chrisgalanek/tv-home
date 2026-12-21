@@ -10,6 +10,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The background pictures, shared by the home screen and the screensaver (ArtDream). Which set
@@ -67,14 +69,40 @@ final class Wallpapers {
                 new java.io.FileInputStream(new java.io.File(dir, "captions.tsv")), "UTF-8"))) {
             for (String line; (line = r.readLine()) != null; ) {
                 String[] f = line.split("\t");
-                if (f.length >= 4) captions.put("file:" + new java.io.File(dir, f[0]).getPath(), new String[]{f[1], tidyAuthor(f[2]), f[3]});
+                if (f.length >= 4) captions.put("file:" + new java.io.File(dir, f[0]).getPath(), new String[]{tidyTitle(f[1]), tidyAuthor(f[2]), f[3]});
             }
         } catch (IOException ignored) { }
     }
 
+    private static final Pattern ENGLISH_LABEL = Pattern.compile("QS:(?:Len|P1476,en)(?:-\\w+)?[,:]\"([^\"]+)\"");
+    private static final String LANGUAGES = "(?:(?:American |British )?English|Italian|French|German|Spanish|Dutch|Swedish|Danish"
+            + "|Norwegian|Finnish|Polish|Czech|Slovak|Hungarian|Russian|Ukrainian|Greek|Latin|Portuguese|Catalan|Croatian|Romanian)";
+
+    /**
+     * Painting titles on Commons end in hidden data for Wikidata: "Adoration of the Magititle
+     * QS:P1476,en:"Adoration of the Magi"label QS:Len,…". Takes the English title from that data if
+     * it's there, otherwise cuts the data off (also when it was cut short with "…" on download).
+     */
+    static String tidyTitle(String raw) {
+        String t = unescape(raw);
+        Matcher en = ENGLISH_LABEL.matcher(t);
+        if (en.find()) return en.group(1).trim();
+        t = t.replaceFirst("\\s*(?:title|label)\\s*(?:QS.*|Q?…)$", "");
+        // "French: La RésurrectionResurrection of Christ": drop the language, and the original title if
+        // the English one is run onto it.
+        String noLang = t.replaceFirst("^" + LANGUAGES + ": ", "");
+        if (!noLang.equals(t)) t = noLang.replaceFirst("^.*\\p{Ll}(?=\\p{Lu}\\p{Ll}+ )", "");
+        return t.trim().replaceFirst("^(.{4,}?)\\s+\\1$", "$1"); // the same title twice
+    }
+
+    private static String unescape(String s) {
+        return s.replace("&quot;", "\"").replace("&#039;", "'").replace("&#39;", "'").replace("&nbsp;", " ")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+    }
+
     /** Commons' "Anonymous" / "Unknown author" templates come through run together: "AnonymousUnknown author". */
     static String tidyAuthor(String a) {
-        String t = a.replaceAll("(?i)anonymous\\s*unknown author|unknown author|anonymous\\s*anonymous", "Unknown artist").trim();
+        String t = unescape(a).replaceAll("(?i)(?:anonymous\\s*)?unknown author(?:\\s*unknown author)*|anonymous\\s*anonymous", "Unknown artist").trim();
         return t.isEmpty() ? "Unknown artist" : t;
     }
 

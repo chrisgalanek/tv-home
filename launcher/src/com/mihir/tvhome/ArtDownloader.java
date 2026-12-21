@@ -55,6 +55,17 @@ public class ArtDownloader extends JobService {
     private static final Pattern OK_LICENSE =
             Pattern.compile("(?i)public domain|^pd|cc0|cc[- ]by(?!.*\\b(nc|nd)\\b)");
 
+    /** Left out of this Christian set: mosques (churches turned into mosques too) and Islamic subjects. */
+    private static final Pattern EXCLUDED = Pattern.compile("(?iu)mosque|mosqu[ée]e|moschee|moschea|mezquita|mesquita|masjid|camii"
+            + "|minaret|minarett|alminar|mihrab|islam|muslim|qur['’]?an|koran|hagia sophia|aya ?sofya|dome of the rock"
+            + "|al-aqsa|temple mount|alhambra");
+
+    /** Whether a picture is left out, by its title and Commons categories ({@code md} may be null). */
+    static boolean excluded(String title, JSONObject md) {
+        return EXCLUDED.matcher(title + "\n" + meta(md, "ObjectName") + "\n" + meta(md, "Categories")).find()
+                || meta(md, "ImageDescription").toLowerCase().contains("minaret");
+    }
+
     /** Photo searches, limited to Commons "Quality images" so they're sharp and well composed. */
     private static final String[] PHOTO_QUERIES = {
             "cathedral interior nave", "church interior altar", "basilica interior", "church ceiling fresco",
@@ -123,6 +134,7 @@ public class ArtDownloader extends JobService {
         dir.mkdirs();
         SharedPreferences prefs = c.getSharedPreferences("art_downloader", MODE_PRIVATE);
         Set<String> seen = new HashSet<>(prefs.getStringSet("seen", new HashSet<>()));
+        removeExcluded(dir, prefs);
         Random rnd = new Random();
         List<String> queries = new ArrayList<>();
         for (String q : PHOTO_QUERIES) queries.add("P" + q);
@@ -162,6 +174,7 @@ public class ArtDownloader extends JobService {
                 if (!mime.equals("image/jpeg") && !mime.equals("image/png")) continue;
                 if (Math.max(w, h) < 1600 || w < h * 0.45 || w > h * 2.6) continue; // too small, or a strip
                 JSONObject md = ii.optJSONObject("extmetadata");
+                if (excluded(title, md)) continue;
                 String license = meta(md, "LicenseShortName");
                 if (!OK_LICENSE.matcher(license).find()) continue;
                 if (!photo && !license.toLowerCase().contains("public domain") && !license.toLowerCase().startsWith("pd")) continue;
@@ -200,6 +213,46 @@ public class ArtDownloader extends JobService {
             //noinspection ResultOfMethodCallIgnored
             files[i].delete();
         }
+        dropLines(dir, drop);
+    }
+
+    /** Once: checks the pictures downloaded before EXCLUDED existed, and deletes the ones it covers. */
+    private static void removeExcluded(File dir, SharedPreferences prefs) throws Exception {
+        File credits = new File(dir, "credits.tsv");
+        if (prefs.getBoolean("excluded_checked", false)) return;
+        java.util.Map<String, String> fileOf = new java.util.LinkedHashMap<>(); // Commons title → picture file
+        if (credits.exists()) {
+            for (String line : new String(readAll(new java.io.FileInputStream(credits)), "UTF-8").split("\n")) {
+                String[] f = line.split("\t");
+                if (f.length >= 2) fileOf.put(f[1], f[0]);
+            }
+        }
+        List<String> titles = new ArrayList<>(fileOf.keySet());
+        Set<String> drop = new HashSet<>();
+        for (int from = 0; from < titles.size(); from += 20) {
+            List<String> some = titles.subList(from, Math.min(from + 20, titles.size()));
+            JSONArray pages = api("action", "query", "prop", "imageinfo", "titles", String.join("|", some),
+                    "iiprop", "extmetadata").getJSONObject("query").getJSONArray("pages");
+            for (int i = 0; i < pages.length(); i++) {
+                JSONObject p = pages.getJSONObject(i);
+                JSONArray iis = p.optJSONArray("imageinfo");
+                JSONObject md = iis == null || iis.length() == 0 ? null : iis.getJSONObject(0).optJSONObject("extmetadata");
+                String file = fileOf.get(p.optString("title"));
+                if (file == null || !excluded(p.optString("title"), md)) continue;
+                android.util.Log.i("ArtDownloader", "removed " + p.optString("title"));
+                //noinspection ResultOfMethodCallIgnored
+                new File(dir, file).delete();
+                drop.add(file);
+            }
+        }
+        dropLines(dir, drop);
+        prefs.edit().putBoolean("excluded_checked", true).apply();
+        android.util.Log.i("ArtDownloader", "checked " + titles.size() + " pictures, removed " + drop.size());
+    }
+
+    /** Removes these pictures' lines from the caption and credit lists. */
+    private static void dropLines(File dir, Set<String> drop) throws Exception {
+        if (drop.isEmpty()) return;
         for (String list : new String[]{"captions.tsv", "credits.tsv"}) {
             File f = new File(dir, list);
             if (!f.exists()) continue;
@@ -254,7 +307,7 @@ public class ArtDownloader extends JobService {
 
     /** "File:Interior_of_St._Vitus_Cathedral_-_02.jpg" → "Interior of St. Vitus Cathedral". */
     static String cleanTitle(String objectName, String fileTitle) {
-        String t = objectName.isEmpty() ? fileTitle.replaceFirst("^File:", "") : objectName;
+        String t = objectName.isEmpty() ? fileTitle.replaceFirst("^File:", "") : Wallpapers.tidyTitle(objectName);
         t = t.replaceAll("\\.(jpe?g|png|tiff?)$", "").replace('_', ' ');
         t = t.replaceAll("\\s*[-–,]?\\s*\\(?\\d{1,4}\\)?$", "").replaceAll("\\s+", " ").trim();
         if (t.length() > 70) t = t.substring(0, 67) + "…";

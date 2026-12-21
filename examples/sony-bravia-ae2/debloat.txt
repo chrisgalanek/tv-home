@@ -30,3 +30,14 @@ com.google.android.katniss         # Google Assistant / Gemini, voice search and
 com.sony.dtv.voicesearch           # Sony voice search hook for the remote's mic button
 com.sony.dtv.assistantadapter      # Sony bridge to the Google Assistant
 com.google.android.tts             # Speech Services by Google: voice recognition (Play Store mic) and text-to-speech
+
+# Second pass: more logging and tracking, and unused extras
+com.sony.dtv.interactivetvutil     # Sony action, app and voice log collectors
+com.sony.dtv.fingerprinterserver   # background fingerprinting service (Sony content recognition)
+com.sony.dtv.usercontext           # builds a usage context for recommendations
+com.sony.dtv.lastaccess            # records what was used last, in the background
+com.sony.dtv.livingfit             # Sony "Living Fit" fitness tips and screensaver
+com.netflix.partner.ncm            # Netflix background helper (the Netflix app is disabled)
+com.netflix.tokenmanager           # Netflix background helper
+com.sony.dtv.ime.chww              # Sony Chinese handwriting keyboard (Gboard is used)
+com.google.android.syncadapters.calendar   # Google Calendar sync, unused on a TV

@@ -41,3 +41,11 @@ com.netflix.partner.ncm            # Netflix background helper (the Netflix app 
 com.netflix.tokenmanager           # Netflix background helper
 com.sony.dtv.ime.chww              # Sony Chinese handwriting keyboard (Gboard is used)
 com.google.android.syncadapters.calendar   # Google Calendar sync, unused on a TV
+
+# Third pass: Sony camera extras (this TV has no camera) and the third-party device agent
+com.sony.dtv.gestureapp            # gesture control, needs the BRAVIA Cam
+com.sony.dtv.distancealert         # "sitting too close" alert, needs the BRAVIA Cam
+com.sony.dtv.sensingcamera.settings    # BRAVIA Cam settings
+com.sony.dtv.sensingcamera.fwupdate    # BRAVIA Cam firmware updater
+com.qterics.da.product             # Qterics Device Agent; looks like remote support, purpose not confirmed
+com.sony.dtv.da.service            # Sony half of the Device Agent; can read privacy logs and factory-reset

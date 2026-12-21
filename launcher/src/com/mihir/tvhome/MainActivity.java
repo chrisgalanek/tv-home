@@ -774,6 +774,7 @@ public class MainActivity extends Activity {
         }
         history = items;
         fetchMissingArt(items);
+        findPlexLinks(items);
         if (sig.toString().equals(recentsSig)) return;
         recentsSig = sig.toString();
 
@@ -1114,6 +1115,27 @@ public class MainActivity extends Activity {
                 }
                 WatchHistory.saveArt(this, it, bm);
                 runOnUiThread(() -> { if (!isDestroyed()) { buildRecents(); refreshHero(); } });
+            });
+        }
+    }
+
+    private final Set<String> plexTried = new HashSet<>();
+
+    /** Plex doesn't publish links to what you watched: works out the title's page in Plex and saves it. */
+    private void findPlexLinks(List<WatchHistory.Item> items) {
+        if (!tmdb.hasKey()) return;
+        for (WatchHistory.Item it : items) {
+            if (!it.pkg.equals(PlexLinks.PKG) || !it.link.isEmpty() || it.unknownShow() || !plexTried.add(it.key())) continue;
+            bg.execute(() -> {
+                try {
+                    String name = it.movie() ? it.title : it.subtitle;
+                    Tmdb.Result r = exactMatch(tmdb.search(name), name, it.movie() ? "movie" : "tv");
+                    if (r == null) return;
+                    String url = PlexLinks.page(r, it.movie() ? null : tmdb.episodeNumber(r.id, it.title));
+                    if (url != null) WatchHistory.setLink(this, it.key(), url);
+                } catch (Exception e) {
+                    plexTried.remove(it.key()); // offline: try again next time
+                }
             });
         }
     }

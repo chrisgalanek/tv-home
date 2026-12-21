@@ -89,8 +89,11 @@ Undo everything with `tools/restore.sh <the same list>`.
   opens that episode or movie in its app, or the next episode if you finished it, using the links
   apps publish to Android TV's Continue Watching list (seen from Hulu, Peacock, Paramount+, Prime
   Video, discovery+, Hallmark+ and The Roku Channel; needs `READ_TV_LISTINGS`, which the install
-  script grants). Links are saved as you watch, since apps drop them later. Apps without one (Plex)
-  open on the show's page or a search for it where possible, otherwise just open. Long-press for
+  script grants). Links are saved as you watch, since apps drop them later. Plex
+  publishes none, so its tiles open the title's page in Plex (its watch.plex.tv address, worked out
+  from TMDB; needs the Search key); **Where to Watch** there leads to the copy on your own server.
+  Other apps without a link open on the show's page or a search for it where possible, otherwise
+  just open. Long-press for
   Search in the app, Search all apps, or Remove from list. Some apps (Peacock) report only the
   episode title, not the show: long-press **Choose the show**, search for it and pick it, and the
   tile gets the show name and the episode's picture. Later episodes from that app are matched to

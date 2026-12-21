@@ -131,6 +131,18 @@ final class Tmdb {
      * newest season first. Null if no episode has that name or it has no still.
      */
     String episodeStill(int tvId, String episodeName) throws Exception {
+        JSONObject e = episode(tvId, episodeName);
+        String still = e == null ? "" : e.optString("still_path", "");
+        return still.isEmpty() || "null".equals(still) ? null : still;
+    }
+
+    /** {season, episode} of a show's episode, found by the episode's name, or null. */
+    int[] episodeNumber(int tvId, String episodeName) throws Exception {
+        JSONObject e = episode(tvId, episodeName);
+        return e == null ? null : new int[]{e.optInt("season_number"), e.optInt("episode_number")};
+    }
+
+    private JSONObject episode(int tvId, String episodeName) throws Exception {
         String want = SearchActivity.squash(episodeName);
         if (want.isEmpty()) return null;
         int seasons = get("/tv/" + tvId).optInt("number_of_seasons");
@@ -143,9 +155,7 @@ final class Tmdb {
             }
             for (int i = 0; eps != null && i < eps.length(); i++) {
                 JSONObject e = eps.getJSONObject(i);
-                if (!SearchActivity.squash(e.optString("name")).equals(want)) continue;
-                String still = e.optString("still_path", "");
-                return still.isEmpty() || "null".equals(still) ? null : still;
+                if (SearchActivity.squash(e.optString("name")).equals(want)) return e;
             }
         }
         return null;

@@ -215,6 +215,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         handler.removeCallbacks(rotateWallpaper);
+        handler.removeCallbacks(sleepLabelTick); // onResume reads the timer again
         unregisterReceiver(tick);
         if (popup != null) popup.dismiss();
     }
@@ -557,9 +558,21 @@ public class MainActivity extends Activity {
             long end = SleepTimer.current(this);
             runOnUiThread(() -> {
                 sleepEnd = end;
-                if (sleepPill != null) setPillLabel(sleepPill, sleepPill.hasFocus());
+                updateSleepLabel();
             });
         });
+    }
+
+    private final Runnable sleepLabelTick = this::updateSleepLabel;
+
+    /** The Sleep button's time left, updated as each of the timer's own minutes passes. */
+    private void updateSleepLabel() {
+        handler.removeCallbacks(sleepLabelTick);
+        if (sleepPill == null) return;
+        setPillLabel(sleepPill, sleepPill.hasFocus());
+        if (SleepTimer.running(sleepEnd)) {
+            handler.postDelayed(sleepLabelTick, (sleepEnd - SystemClock.elapsedRealtime()) % 60_000 + 50);
+        }
     }
 
     // ---------------------------------------------------------------- apps

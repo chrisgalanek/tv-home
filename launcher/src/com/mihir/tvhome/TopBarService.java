@@ -70,6 +70,7 @@ public class TopBarService extends AccessibilityService {
             info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
             setServiceInfo(info);
         }
+        startCountdown(); // in case the service restarted during the sleep timer's last minute
     }
 
     @Override
@@ -109,40 +110,74 @@ public class TopBarService extends AccessibilityService {
         });
     }
 
-    /** A short notice at the bottom of the screen, over whatever is on (the sleep timer's warning). */
-    void showNotice(String text) {
-        handler.post(() -> {
-            if (wm == null) return;
-            TextView t = new TextView(this);
-            t.setText(text);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            t.setTextColor(0xFFFFFFFF);
-            Drawable moon = getDrawable(R.drawable.ic_sleep).mutate();
-            moon.setBounds(0, 0, dp(18), dp(18));
-            moon.setTint(0xFFFFFFFF);
-            t.setCompoundDrawables(moon, null, null, null);
-            t.setCompoundDrawablePadding(dp(10));
-            t.setPadding(dp(20), dp(12), dp(22), dp(12));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(24));
-            bg.setColor(0xE6202024);
-            bg.setStroke(dp(1), 0x33FFFFFF);
-            t.setBackground(bg);
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
-                    PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            lp.y = dp(48);
-            try { wm.addView(t, lp); } catch (RuntimeException e) { return; }
-            t.setAlpha(0f);
-            t.animate().alpha(1f).setDuration(300).start();
-            handler.postDelayed(() -> t.animate().alpha(0f).setDuration(500).withEndAction(() -> {
-                try { wm.removeView(t); } catch (RuntimeException ignored) { }
-            }).start(), 10_000);
-        });
+    private TextView countdown; // the sleep timer's last minute, at the top of the screen
+    private final Runnable countdownTick = this::updateCountdown;
+
+    /** Shows the sleep timer's last minute counting down at the top, over whatever is on. */
+    void startCountdown() {
+        handler.post(countdownTick);
+    }
+
+    /**
+     * Once a second while the launcher's sleep timer has a minute or less to go; takes the countdown
+     * away when it ends, is switched off, or is set to a later time.
+     */
+    private void updateCountdown() {
+        handler.removeCallbacks(countdownTick);
+        long end = SleepTimer.ownEnd(this);
+        long left = end - android.os.SystemClock.elapsedRealtime();
+        if (wm == null || end == 0 || left <= 0 || left > SleepTimer.WARN_BEFORE_MS + 1_000) {
+            removeCountdown();
+            return;
+        }
+        if (countdown == null && !addCountdown()) return;
+        long s = Math.min(60, (left + 999) / 1000);
+        countdown.setText(String.format(java.util.Locale.ROOT, "TV turns off in %d:%02d", s / 60, s % 60));
+        handler.postDelayed(countdownTick, left % 1000 + 20); // just after the next whole second
+    }
+
+    private boolean addCountdown() {
+        TextView t = new TextView(this);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setFontFeatureSettings("tnum"); // equal-width digits, so it doesn't jiggle as it counts
+        t.setTextColor(0xFFFFFFFF);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        Drawable moon = getDrawable(R.drawable.ic_sleep).mutate();
+        moon.setBounds(0, 0, dp(14), dp(14));
+        moon.setTint(0xFFFFFFFF);
+        t.setCompoundDrawables(moon, null, null, null);
+        t.setCompoundDrawablePadding(dp(8));
+        t.setPadding(dp(14), 0, dp(16), 0);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(13));
+        bg.setColor(0xE6202024);
+        bg.setStroke(dp(1), 0x4DFFFFFF);
+        t.setBackground(bg);
+        // Top centre, in the strip above the top buttons (they start 36dp down), so it covers none.
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, dp(26),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.y = dp(7);
+        try { wm.addView(t, lp); } catch (RuntimeException e) { return false; }
+        t.setAlpha(0f);
+        t.animate().alpha(1f).setDuration(300).start();
+        countdown = t;
+        return true;
+    }
+
+    private void removeCountdown() {
+        TextView t = countdown;
+        if (t == null) return;
+        countdown = null;
+        t.animate().alpha(0f).setDuration(300).withEndAction(() -> {
+            try { wm.removeView(t); } catch (RuntimeException ignored) { }
+        }).start();
     }
 
     /**

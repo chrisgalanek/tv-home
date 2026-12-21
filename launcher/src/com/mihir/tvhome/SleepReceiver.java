@@ -6,8 +6,8 @@ import android.content.Intent;
 import android.os.SystemClock;
 
 /**
- * The launcher's sleep timer going off (SleepTimer.set): a notice one minute before, then the TV
- * goes to sleep. Putting the TV to sleep needs the TopBarService accessibility service ("Home: top
+ * The launcher's sleep timer going off (SleepTimer.set): a countdown at the top of the screen for
+ * the last minute, then the TV goes to sleep. Putting the TV to sleep needs the TopBarService accessibility service ("Home: top
  * bar"), which is allowed to; without it there's nothing this app can do, so it just stops.
  */
 public class SleepReceiver extends BroadcastReceiver {
@@ -16,7 +16,7 @@ public class SleepReceiver extends BroadcastReceiver {
         long end = SleepTimer.ownEnd(c);
         TopBarService bar = TopBarService.instance;
         if (SleepTimer.ACTION_WARN.equals(i.getAction())) {
-            if (end != 0 && bar != null) bar.showNotice("The TV turns off in 1 minute (sleep timer)");
+            if (end != 0 && bar != null) bar.startCountdown();
             return;
         }
         if (SleepTimer.ACTION_SLEEP.equals(i.getAction())) {

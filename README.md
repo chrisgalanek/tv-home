@@ -62,8 +62,8 @@ Undo everything with `tools/restore.sh <the same list>`.
 - Clock, greeting and date top-left. Top-right, a **Search** pill (see below) and round icon
   buttons whose label slides out on focus: **Get apps** (the Play Store; new installs appear in the grid on their own),
   **Screensaver** (the art slideshow now, starting on the current picture; any button returns),
-  **Sleep** (a dropdown: Off, 15, 30, 45 minutes, 1 hour, 1 hour 30 minutes or 2 hours; a notice
-  shows a minute before, then the TV goes to sleep. The launcher runs this timer itself and turns
+  **Sleep** (a dropdown: Off, 15, 30, 45 minutes, 1 hour, 1 hour 30 minutes or 2 hours; for
+  the last minute a countdown shows at the top of the screen, then the TV goes to sleep. The launcher runs this timer itself and turns
   the TV off through the **Home: top bar** accessibility service, so that needs to be on; without
   it the TV's own sleep timer screen opens instead. While a timer runs the button shows the time
   left, also for a timer set in the TV's own menu, read from Android's alarm list with the DUMP and

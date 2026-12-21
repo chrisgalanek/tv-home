@@ -94,20 +94,15 @@ public class MainActivity extends Activity {
     private String recentsSig;
     private final List<View> pills = new ArrayList<>();
     private TextView inputsPill;
-    private List<WatchHistory.Item> history = new ArrayList<>();
 
     // Show artwork for Recently watched tiles that came without any, looked up on TMDB (one at a time).
     private Tmdb tmdb;
     private final java.util.concurrent.ExecutorService bg = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final Set<String> artTried = new HashSet<>();
 
-    // Hero: what's above the dock. The focused dock app's last show (artwork behind, "Continue" text),
-    // or just the app's name over the wallpaper when nothing has been watched in it.
-    private ImageView heroArt;
+    // Hero: the focused dock app's name above the dock, over the wallpaper.
     private LinearLayout heroText;
-    private TextView kicker, heroSub;
-    private String heroKey;
-    private Runnable heroArtTask;
+    private TextView kicker;
     static final int PEEK_DP = 64; // how much of the row under the dock shows on the first screen
 
     private HomeScrollView scroll;
@@ -137,7 +132,7 @@ public class MainActivity extends Activity {
     // Sleep timer: when it turns the TV off (0 = none), shown as time left on the Sleep button.
     private TextView sleepPill;
     private long sleepEnd;
-    private TextView greeting, clock, ampm, date, title, wifiPill, appsLabel;
+    private TextView greeting, clock, ampm, date, wifiPill, appsLabel;
     private int glowColor = 0xFF3A3A3A;
     private ValueAnimator glowAnim;
     private int lastFocusedId = View.NO_ID;
@@ -204,7 +199,6 @@ public class MainActivity extends Activity {
         View last = lastFocusedId == View.NO_ID ? null : findViewById(lastFocusedId);
         if (last == null && !dockCards.isEmpty()) last = dockCards.get(0);
         if (last != null) last.requestFocus();
-        refreshHero(); // something new may have been watched since
         // Catch installs/removals that happened while another app was in front.
         if (getPackageManager().getChangedPackages(packageSeq) != null) buildApps();
         if (firstShow) { firstShow = false; playEntrance(); }
@@ -268,11 +262,6 @@ public class MainActivity extends Activity {
         wallDim.setBackgroundColor(Color.BLACK);
         wallDim.setAlpha(0f);
         root.addView(wallDim, new FrameLayout.LayoutParams(-1, -1));
-        // Show artwork for the focused dock app, crossfaded over the wallpaper (showWallpaper keeps the
-        // two picture layers at 0 and 1, under the dimmer and this).
-        heroArt = wallpaperLayer();
-        heroArt.setAlpha(0f);
-        root.addView(heroArt, new FrameLayout.LayoutParams(-1, -1));
         // Scrim: darker at the top (clock, pills) and bottom (dock) so text stays readable.
         View scrim = new View(this);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -331,15 +320,7 @@ public class MainActivity extends Activity {
         kicker.setLetterSpacing(0.2f);
         kicker.setSingleLine(true);
         heroText.addView(kicker);
-        title = text(34, "sans-serif-light", Color.WHITE);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        heroText.addView(title, llp(-2, -2, 0, dp(2), 0, 0));
-        heroSub = text(15, "sans-serif", 0xCCFFFFFF);
-        heroSub.setSingleLine(true);
-        heroSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        heroText.addView(heroSub, llp(-2, -2, 0, dp(2), 0, 0));
-        for (TextView t : new TextView[]{kicker, title, heroSub}) t.setShadowLayer(dp(14), 0, 0, 0x99000000);
+        kicker.setShadowLayer(dp(14), 0, 0, 0x99000000);
         // Above the dock: the hero text on the left, the wallpaper's caption (artworks) on the right.
         LinearLayout aboveDock = new LinearLayout(this);
         aboveDock.setGravity(Gravity.BOTTOM);
@@ -543,7 +524,6 @@ public class MainActivity extends Activity {
             Focus.animate(v, has, null);
             if (!has) return;
             lastFocusedId = v.getId();
-            leaveHero(); // a show's artwork would cover the picture being changed
             scroll.smoothScrollTo(0, 0);
             fadeGlow(1f);
         });
@@ -772,7 +752,6 @@ public class MainActivity extends Activity {
             sig.append(it.key()).append(WatchHistory.hasArt(this, it) ? "+" : "-")
                     .append(it.artChecked ? "t" : "").append('\n');
         }
-        history = items;
         fetchMissingArt(items);
         findPlexLinks(items);
         if (sig.toString().equals(recentsSig)) return;
@@ -1114,7 +1093,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 WatchHistory.saveArt(this, it, bm);
-                runOnUiThread(() -> { if (!isDestroyed()) { buildRecents(); refreshHero(); } });
+                runOnUiThread(() -> { if (!isDestroyed()) buildRecents(); });
             });
         }
     }
@@ -1152,62 +1131,14 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- hero
 
-    /** Text above the dock for a focused dock app; its show's artwork fades in after a short pause. */
+    /** The focused dock app's name, above the dock. */
     private void showHero(App app) {
-        WatchHistory.Item last = null;
-        for (WatchHistory.Item it : history) if (it.pkg.equals(app.pkg)) { last = it; break; }
-        String name = app.label.toUpperCase(Locale.getDefault());
-        if (last == null) {
-            kicker.setText(name);
-            title.setVisibility(View.GONE);
-            heroSub.setVisibility(View.GONE);
-        } else {
-            kicker.setText("CONTINUE  ·  " + name);
-            title.setText(last.title);
-            title.setVisibility(View.VISIBLE);
-            heroSub.setText(last.subtitle);
-            heroSub.setVisibility(last.subtitle.isEmpty() ? View.GONE : View.VISIBLE);
-        }
-        WatchHistory.Item withArt = last != null && WatchHistory.hasArt(this, last) ? last : null;
-        String key = withArt == null ? null : withArt.key();
-        if (heroArtTask != null) handler.removeCallbacks(heroArtTask);
-        if (java.util.Objects.equals(key, heroKey)) return;
-        // Wait until focus settles, so moving across the dock doesn't flash every show's artwork.
-        heroArtTask = () -> setHeroArt(withArt);
-        handler.postDelayed(heroArtTask, withArt == null ? 0 : 400);
+        kicker.setText(app.label.toUpperCase(Locale.getDefault()));
     }
 
-    /** Re-reads the hero for the focused dock app, if a dock app has focus. */
-    private void refreshHero() {
-        View f = getCurrentFocus();
-        if (f != null && dockCards.contains(f)) showHero((App) f.getTag());
-    }
-
-    /** Focus left the hero (down into the rows): hide the title and the show artwork. */
+    /** Focus left the hero (down into the rows): hide the app's name. */
     private void leaveHero() {
         heroText.animate().alpha(0f).setDuration(200).start();
-        if (heroArtTask != null) handler.removeCallbacks(heroArtTask);
-        setHeroArt(null);
-    }
-
-    private void setHeroArt(WatchHistory.Item it) {
-        String key = it == null ? null : it.key();
-        heroKey = key;
-        if (it == null) {
-            heroArt.animate().alpha(0f).setDuration(300).start();
-            showCaption(true); // the wallpaper is back in view
-            return;
-        }
-        int w = getResources().getDisplayMetrics().widthPixels;
-        bg.execute(() -> {
-            Bitmap bm = WatchHistory.loadArt(this, it, w / 2);
-            runOnUiThread(() -> {
-                if (isDestroyed() || !java.util.Objects.equals(key, heroKey) || bm == null) return;
-                heroArt.setImageBitmap(bm);
-                heroArt.animate().alpha(1f).setDuration(400).start();
-                showCaption(false); // the caption describes the wallpaper, now hidden behind the show
-            });
-        });
     }
 
     private String appLabel(String pkg) {
@@ -1593,13 +1524,10 @@ public class MainActivity extends Activity {
         return (float) Math.max(0, Math.min(0.25, (lum - 0.45) * 0.9)); // only very bright pictures, and lightly
     }
 
-    /**
-     * Shows the wallpaper's caption, unless a show's artwork is covering the wallpaper (heroKey set).
-     * Goes by heroKey rather than the artwork's alpha, which is mid-fade when this is called.
-     */
-    private void showCaption(boolean show) {
+    /** Fades in the wallpaper's caption, if it has one. */
+    private void showCaption() {
         boolean has = captionTitle.getText().length() > 0;
-        caption.animate().alpha(show && has && heroKey == null ? 1f : 0f).setDuration(300).start();
+        caption.animate().alpha(has ? 1f : 0f).setDuration(300).start();
     }
 
     private void showWallpaper(Bitmap bm, String name, float dim) {
@@ -1608,7 +1536,7 @@ public class MainActivity extends Activity {
         caption.animate().alpha(0f).setDuration(400).withEndAction(() -> {
             captionTitle.setText(c == null ? "" : c[0]);
             captionSub.setText(c == null ? "" : c[1] + "  ·  " + c[2]);
-            showCaption(heroKey == null);
+            showCaption();
         }).start();
         wallDim.animate().alpha(dim).setDuration(firstWallpaper ? 600 : 2000).start();
         // Swap roles: the old front becomes the back, the new photo fades in on top.

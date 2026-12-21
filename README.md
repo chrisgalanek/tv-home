@@ -74,9 +74,8 @@ Undo everything with `tools/restore.sh <the same list>`.
   idle seconds close it, and a short press of Up still goes to the app. After Sleep, Wi-Fi,
   Settings and the like it returns you to the app you were in (Home and Inputs stay home). It's an accessibility
   service, so switch it on once: Settings → System → Accessibility → **Home: top bar**.
-- A dock of your favourite apps over a glow coloured from the focused app's banner. If you've
-  watched something in that app, its artwork fades in behind the dock with **Continue · App**, the
-  episode and the show; otherwise just the app's name shows. The top of the next row peeks in at
+- A dock of your favourite apps over a glow coloured from the focused app's banner, with
+  the app's name above it. OK opens the app. The top of the next row peeks in at
   the bottom of the screen; press Down for it and for every other app in a grid (6 across).
 - **Recently watched**: the last show or video you played in each app (one tile per app, newest
   first), in a row under the dock (press Down), with a

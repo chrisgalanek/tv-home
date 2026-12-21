@@ -132,7 +132,8 @@ public class MainActivity extends Activity {
     // Pictures shown before (for Previous) and after, when you've stepped back (for Next).
     private final java.util.ArrayDeque<Integer> wallHistory = new java.util.ArrayDeque<>();
     private final java.util.ArrayDeque<Integer> wallForward = new java.util.ArrayDeque<>();
-    private TextView searchPill, picPrev, picNext;
+    private TextView searchPill;
+    private ImageView picPrev, picNext;
     // Sleep timer: when it turns the TV off (0 = none), shown as time left on the Sleep button.
     private TextView sleepPill;
     private long sleepEnd;
@@ -175,9 +176,10 @@ public class MainActivity extends Activity {
         setContentView(buildUi());
         buildApps();
         openInputsIfAsked(getIntent());
-        // The picture buttons show only while focus is in the top bar.
+        // The picture buttons show only while focus is in the top bar or on one of them.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
-                (oldFocus, newFocus) -> showPictureButtons(newFocus != null && pills.contains(newFocus)));
+                (oldFocus, newFocus) -> showPictureButtons(newFocus != null
+                        && (pills.contains(newFocus) || newFocus == picPrev || newFocus == picNext)));
 
         IntentFilter pf = new IntentFilter();
         pf.addAction(Intent.ACTION_PACKAGE_ADDED);
@@ -313,6 +315,16 @@ public class MainActivity extends Activity {
         bottom.setClipToPadding(false);
         hero.addView(bottom, lp(-1, -2, Gravity.BOTTOM, dp(48), 0, dp(48), dp(14)));
 
+        // Previous / next picture: at the middle of the screen's left and right edges, in the margins
+        // beside the hero text. They fade in while focus is in the top bar.
+        picPrev = pictureButton("Previous picture", R.drawable.ic_prev);
+        picPrev.setOnClickListener(v -> prevWallpaper());
+        picNext = pictureButton("Next picture", R.drawable.ic_next);
+        picNext.setOnClickListener(v -> nextWallpaper());
+        int size = dp(40), middle = (screenH - size) / 2;
+        hero.addView(picPrev, lp(size, size, Gravity.TOP | Gravity.LEFT, dp(12), middle, 0, 0));
+        hero.addView(picNext, lp(size, size, Gravity.TOP | Gravity.RIGHT, 0, middle, dp(12), 0));
+
         heroText = new LinearLayout(this);
         heroText.setOrientation(LinearLayout.VERTICAL);
         kicker = text(13, "sans-serif-medium", 0xD9FFFFFF);
@@ -436,13 +448,7 @@ public class MainActivity extends Activity {
         // Search: movies, shows and people across the TV's apps (SearchActivity, TMDB data).
         search.setOnClickListener(v -> launch(new Intent(this, SearchActivity.class)));
         searchPill = search;
-        // Previous / next picture: fade in at the start of the bar while focus is up here.
-        picPrev = pill("Previous picture", R.drawable.ic_prev, false);
-        picPrev.setOnClickListener(v -> prevWallpaper());
-        picNext = pill("Next picture", R.drawable.ic_next, false);
-        picNext.setOnClickListener(v -> nextWallpaper());
-        for (TextView t : new TextView[]{picPrev, picNext}) t.setAlpha(0f);
-        List<TextView> top = new ArrayList<>(Arrays.asList(picPrev, picNext, search));
+        List<TextView> top = new ArrayList<>(Arrays.asList(search));
         inputsPill = pill("Inputs", R.drawable.ic_input, false);
         inputsPill.setOnClickListener(v -> showInputs(v));
         // Get apps: the Play Store's TV storefront. New installs show up in the grid on their own.
@@ -514,6 +520,34 @@ public class MainActivity extends Activity {
             if (has) { lastFocusedId = v.getId(); scroll.smoothScrollTo(0, 0); fadeGlow(1f); }
         });
         return p;
+    }
+
+    /** A round arrow button for stepping through the background pictures. Starts hidden. */
+    private ImageView pictureButton(String label, int icon) {
+        ImageView b = new ImageView(this);
+        b.setContentDescription(label);
+        b.setFocusable(true);
+        b.setId(View.generateViewId());
+        b.setPadding(dp(10), dp(10), dp(10), dp(10));
+        b.setImageDrawable(getDrawable(icon).mutate());
+        b.setColorFilter(0xE6FFFFFF);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(0x66000000);
+        bg.setStroke(dp(1), 0x33FFFFFF);
+        b.setBackground(bg);
+        b.setAlpha(0f);
+        b.setOnFocusChangeListener((v, has) -> {
+            bg.setColor(has ? 0xF2FFFFFF : 0x66000000);
+            b.setColorFilter(has ? 0xFF111111 : 0xE6FFFFFF);
+            Focus.animate(v, has, null);
+            if (!has) return;
+            lastFocusedId = v.getId();
+            leaveHero(); // a show's artwork would cover the picture being changed
+            scroll.smoothScrollTo(0, 0);
+            fadeGlow(1f);
+        });
+        return b;
     }
 
     /** Label shown: icon + text in a pill. Hidden: a 34dp circle with just the icon. */
@@ -1115,12 +1149,21 @@ public class MainActivity extends Activity {
         int d = dockCards.size(), g = gridCards.size(), rc = recentCards.size();
         for (int i = 0; i < pills.size(); i++) {
             View p = pills.get(i);
-            p.setNextFocusLeftId(i == 0 ? p.getId() : pills.get(i - 1).getId());
-            p.setNextFocusRightId(i == pills.size() - 1 ? p.getId() : pills.get(i + 1).getId());
+            p.setNextFocusLeftId(i == 0 ? picPrev.getId() : pills.get(i - 1).getId());
+            p.setNextFocusRightId(i == pills.size() - 1 ? picNext.getId() : pills.get(i + 1).getId());
             p.setNextFocusUpId(p.getId());
             p.setNextFocusDownId(d > 0 ? dockCards.get(Math.min(d - 1, d / 2)).getId() : p.getId());
         }
-        int topId = searchPill.getId(); // Up from the dock lands on Search, not the picture buttons
+        int topId = searchPill.getId(); // Up from the dock lands on Search
+        // Picture buttons: past either end of the top bar, and Left/Right goes straight between them.
+        picPrev.setNextFocusLeftId(picPrev.getId());
+        picPrev.setNextFocusRightId(picNext.getId());
+        picPrev.setNextFocusUpId(topId);
+        picPrev.setNextFocusDownId(d > 0 ? dockCards.get(0).getId() : picPrev.getId());
+        picNext.setNextFocusLeftId(picPrev.getId());
+        picNext.setNextFocusRightId(picNext.getId());
+        picNext.setNextFocusUpId(pills.get(pills.size() - 1).getId());
+        picNext.setNextFocusDownId(d > 0 ? dockCards.get(d - 1).getId() : picNext.getId());
         for (int i = 0; i < d; i++) {
             View c = dockCards.get(i);
             c.setNextFocusUpId(topId);
@@ -1427,7 +1470,7 @@ public class MainActivity extends Activity {
         showWallpaperAt(prev);
     }
 
-    /** Fade in the picture buttons while focus is in the top bar, out when it leaves. */
+    /** Fade in the picture buttons while focus is in the top bar or on them, out when it leaves. */
     private void showPictureButtons(boolean show) {
         for (View v : new View[]{picPrev, picNext}) {
             if (v != null) v.animate().alpha(show ? 1f : 0f).setDuration(show ? 250 : 400).start();

@@ -93,8 +93,8 @@ Undo everything with `tools/restore.sh <the same list>`.
   shows you've picked on their own. Stored on the TV only.
 - The background crossfades to a new picture after a random 2 to 10 minutes, in shuffled order
   (every picture once before any repeats, shared with the screensaver). Move up to the top bar and
-  **‹ Previous picture** and **Next picture ›** fade in at its left end (Left from Search); they fade
-  out again when you move down. By default it's 90 pictures of
+  **‹ previous** and **next ›** picture buttons fade in at the middle of the left and right edges (Left
+  from Search, or Right from Settings); they fade out again when you move down. By default it's 90 pictures of
   historic Christian art: paintings (Fra Angelico, Leonardo, Michelangelo, Caravaggio, Rembrandt),
   sculpture (Michelangelo's Pietà, David and Moses, Bernini, the Veit Stoss altarpiece), stained
   glass, mosaics and icons, and churches inside and out, from St Mary's Basilica in Kraków to St
